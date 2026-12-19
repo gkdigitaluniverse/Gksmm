@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="assets/css/saas.css?v=20261219" />
+  <link rel="stylesheet" href="assets/css/saas.css?v=20261219d" />
   <link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="assets/img/logo-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png" />
@@ -69,7 +69,7 @@
           <img src="assets/img/logo-64.png" alt="GK Studio" />
           <span>GK Studio</span>
         </div>
-        <button id="btnThemeDesk" class="btn btn-ghost btn-sm" title="Toggle theme" aria-label="Toggle theme">◐</button>
+        <button id="btnThemeDesk" class="btn btn-ghost btn-sm" title="Toggle theme" aria-label="Toggle theme"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></button>
       </div>
 
       <div class="sidebar-switcher">
@@ -98,6 +98,7 @@
 
     <!-- Main Column -->
     <div class="main-col">
+      <!-- Clean Uncluttered Topbar -->
       <header class="topbar">
         <div class="topbar-left">
           <button id="btnBrandSwitcherMob" class="mobile-brand-trigger" type="button">
@@ -105,28 +106,18 @@
             <span id="mobBrandName">GK HACKTER</span>
             <span class="muted">▾</span>
           </button>
-          <h1 id="pageTitle" class="page-title">Brands</h1>
+          <h1 id="deskPageTitle" class="desk-page-title">Brands &amp; Channels</h1>
         </div>
         <div class="topbar-actions">
-          <button id="btnTopAction" class="btn btn-primary btn-sm hidden"></button>
-          <button id="btnThemeMob" class="btn btn-ghost btn-sm" title="Toggle theme" aria-label="Toggle theme">◐</button>
+          <button id="btnThemeMob" class="btn btn-ghost btn-sm" title="Toggle Light/Dark theme" aria-label="Toggle theme"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></button>
         </div>
       </header>
 
       <main class="content">
-        <!-- VIEW 1: BRANDS & SOCIAL CHANNELS -->
         <section id="view-brands" class="view-pane"></section>
-
-        <!-- VIEW 2: ACCOUNT CONNECTIONS HUB -->
         <section id="view-connections" class="view-pane hidden"></section>
-
-        <!-- VIEW 3: PUBLISH QUEUE & v2.0 INSPECTOR -->
         <section id="view-queue" class="view-pane hidden"></section>
-
-        <!-- VIEW 4: ANALYTICS OVERVIEW -->
         <section id="view-analytics" class="view-pane hidden"></section>
-
-        <!-- VIEW 5: SETTINGS -->
         <section id="view-settings" class="view-pane hidden"></section>
 
         <footer class="footer-legal">
@@ -191,7 +182,7 @@
           <input type="radio" name="bmDriveMode" value="primary_folder" checked style="margin-top:3px" />
           <div>
             <div style="font-weight:600;font-size:13px">Use folder inside my Main Google Drive</div>
-            <div class="muted" style="font-size:12px">Best for running 10–15+ brands from one Drive. Uses the exact incoming / queue / published folder structure.</div>
+            <div class="muted" style="font-size:12px">Best for running 10–15+ brands from one Drive. Uses the incoming / queue / published structure.</div>
           </div>
         </label>
         <label class="radio-card" id="bmDriveCustomCard">
@@ -236,7 +227,7 @@
       <div class="toggle-row">
         <div>
           <div style="font-weight:600;font-size:13px">Instagram Trial Reels Default</div>
-          <div class="muted" style="font-size:12px">Test new Reels with non-followers first (requires 100+ followers)</div>
+          <div class="muted" style="font-size:12px">Test new Reels with non-followers first (100+ followers)</div>
         </div>
         <input id="bmTrialDefault" type="checkbox" />
       </div>
@@ -272,7 +263,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
-  <script src="assets/js/brand-icons.js?v=20261219"></script>
-  <script src="assets/js/saas-app.js?v=20261219"></script>
+  <script src="assets/js/brand-icons.js?v=20261219d"></script>
+  <script src="assets/js/saas-app.js?v=20261219d"></script>
 </body>
 </html>

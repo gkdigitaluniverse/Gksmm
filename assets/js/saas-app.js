@@ -1,6 +1,12 @@
 /* ============================================================================
-   GK Studio — Multi-Brand Social Automation Frontend (saas-app.js)
-   Zero-Jargon SaaS UI • Central OAuth • Multi-Brand • Schema v2.0 Inspector
+   GK Studio — Multi-Brand Social Automation Frontend (saas-app.js v2.1)
+   Fixes:
+   - Live v21 analytics_weekly payload parsing (yt.channel, yt.week, yt.perVideo,
+     ig.profile, ig.weeklyTotals, fb.profile, fb.weeklyReelTotals, th.profile)
+   - Enriches Channel Cards with real Channel Name, @handle, Avatar, Live
+     Subscribers/Followers, and Total Views/Posts automatically
+   - Persistent Live Verification Proof Box inside each Channel Card on Verify
+   - Zero horizontal overflow on Mobile (card-based responsive metrics list)
    ============================================================================ */
 (function () {
   const sb = window.supabase.createClient(
@@ -22,6 +28,7 @@
     analyticsRows: [],
     selectedWeekIdx: 0,
     gatewayToken: "",
+    verifyProofs: {}, // slug -> { ok, headline, account, provider, details[], checkedAt, error }
   };
 
   const NAV_ITEMS = [
@@ -39,7 +46,6 @@
     { slug: "threads", name: "Threads", unit: "Followers", icon: () => BrandIcons.threads(22) },
   ];
 
-  /* ---------------- Utilities ---------------- */
   const $ = (id) => document.getElementById(id);
 
   function esc(s) {
@@ -71,7 +77,7 @@
   }
 
   function timeAgo(iso) {
-    if (!iso) return "Not synced yet";
+    if (!iso) return "Synced";
     const diffMin = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
     if (diffMin < 1) return "Just now";
     if (diffMin < 60) return diffMin + "m ago";
@@ -81,7 +87,8 @@
   }
 
   function initials(name) {
-    const parts = String(name || "GK").trim().split(/\s+/);
+    const clean = String(name || "GK").replace(/^@/, "").trim();
+    const parts = clean.split(/\s+/);
     return ((parts[0]?.[0] || "") + (parts[1]?.[0] || parts[0]?.[1] || "")).toUpperCase() || "GK";
   }
 
@@ -104,10 +111,15 @@
     localStorage.setItem("gk_theme", isDark ? "dark" : "light");
   }
 
-  /* ---------------- Brand & Account Helpers ---------------- */
+  /* ---------------- Brand & Live Analytics Snapshot Helpers ---------------- */
   function getActiveBrand() {
     if (!state.brands.length) return null;
     return state.brands.find((b) => b.id === state.activeBrandId) || state.brands[0];
+  }
+
+  function getLatestBrandAnalytics(brandId) {
+    const rows = state.analyticsRows.filter((r) => !r.brand_id || !brandId || brandId === "default-gkhackter" || r.brand_id === brandId);
+    return rows[0] || null;
   }
 
   function setActiveBrand(id) {
@@ -126,13 +138,13 @@
     if (!conn) return [];
     const accs = conn.connected_accounts || [];
     if (slug === "github" || slug === "google-drive") return accs;
-    // Match accounts assigned to this brand, or legacy unassigned accounts on first brand
     const isFirstBrand = state.brands[0] && state.brands[0].id === brandId;
     return accs.filter((a) => a.brand_id === brandId || (!a.brand_id && isFirstBrand));
   }
 
   function getPlatformStatus(slug, brandId) {
-    // Instagram is often linked via Facebook Page extra_config.pages
+    const latestAn = getLatestBrandAnalytics(brandId);
+    const ap = latestAn?.payload || {};
     let accs = getAccountsForPlatform(slug, brandId);
     let linkedIgPage = null;
 
@@ -148,6 +160,39 @@
       }
     }
 
+    // Live profile enrichment from latest analytics_weekly payload
+    let liveName = "";
+    let liveHandle = "";
+    let liveCount = null;
+    let liveSecondary = "";
+    let liveIssue = "";
+
+    if (slug === "youtube" && ap.youtube?.channel) {
+      const ch = ap.youtube.channel;
+      liveName = ch.title || "";
+      liveHandle = ch.customUrl || "";
+      if (ch.subscribers != null) liveCount = ch.subscribers;
+      if (ch.videoCount != null) liveSecondary = `${fmtNum(ch.videoCount)} videos · ${fmtNum(ch.totalViews)} views`;
+    } else if (slug === "instagram" && ap.instagram?.profile) {
+      const prof = ap.instagram.profile;
+      liveName = prof.name || (prof.username ? "@" + prof.username : "");
+      liveHandle = prof.username ? "@" + prof.username : "";
+      if (prof.followers_count != null) liveCount = prof.followers_count;
+      if (prof.media_count != null) liveSecondary = `${fmtNum(prof.media_count)} posts`;
+    } else if (slug === "facebook" && ap.facebook?.profile) {
+      const prof = ap.facebook.profile;
+      liveName = prof.name || "";
+      liveHandle = prof.id ? "Page ID: " + prof.id : "Facebook Page";
+      if (prof.followers != null) liveCount = prof.followers;
+      if (ap.facebook?.allTimeReelTotals?.count != null) liveSecondary = `${fmtNum(ap.facebook.allTimeReelTotals.count)} reels`;
+    } else if (slug === "threads") {
+      const prof = ap.threads?.profile || {};
+      liveName = prof.name || (prof.username ? "@" + prof.username : "");
+      liveHandle = prof.username ? "@" + prof.username : "";
+      const thAuditErr = (ap.audit || []).find((a) => a.platform === "threads" && a.status === "error");
+      if (thAuditErr?.detail) liveIssue = thAuditErr.detail;
+    }
+
     if (linkedIgPage) {
       const p = linkedIgPage.page;
       const fa = linkedIgPage.parentAccount;
@@ -155,11 +200,12 @@
         connected: fa.status === "active",
         health: fa.health_status || (fa.last_error ? "action_needed" : "connected"),
         accountId: fa.id,
-        displayName: p.instagram_name || "@" + p.instagram_username,
-        handle: p.instagram_username ? "@" + p.instagram_username : (p.name || "Instagram Business"),
+        displayName: liveName || p.instagram_name || (p.instagram_username ? "@" + p.instagram_username : "Instagram"),
+        handle: liveHandle || (p.instagram_username ? "@" + p.instagram_username : (p.name || "Instagram Business")),
         avatar: p.avatar || "",
-        followers: p.followers_count || fa.follower_count || null,
-        lastSynced: fa.last_synced_at || fa.updated_at,
+        followers: liveCount ?? p.followers_count ?? fa.follower_count ?? null,
+        secondaryStat: liveSecondary,
+        lastSynced: latestAn?.created_at || fa.last_synced_at || fa.updated_at,
         issueMsg: fa.health_message || fa.last_error || "",
         actionUrl: fa.health_action_url || "",
         viaFacebook: true,
@@ -171,23 +217,28 @@
       return { connected: false, health: "disconnected" };
     }
 
-    const errText = String(active.health_message || active.last_error || "");
-    const isCheckpoint = /checkpoint|challenge|security|verify/i.test(errText) || active.health_status === "action_needed";
+    const errText = String(active.health_message || active.last_error || liveIssue || "");
+    const isCheckpoint = /checkpoint|challenge|security|verify|login/i.test(errText) || active.health_status === "action_needed";
     const health = isCheckpoint
       ? "action_needed"
       : active.status === "active"
       ? (active.health_status || "connected")
       : "expired";
 
+    const ex = active.extra_config || {};
+    const displayName = liveName || ex.channel_title || ex.page_name || ex.name || active.account_label || slug;
+    const handle = liveHandle || ex.handle || ex.username || (slug === "facebook" && ex.pages?.[0]?.name) || active.account_label;
+
     return {
       connected: active.status === "active",
       health,
       accountId: active.id,
-      displayName: active.account_label || slug,
-      handle: (active.extra_config && (active.extra_config.handle || active.extra_config.username || active.extra_config.channel_title)) || active.account_label,
-      avatar: (active.extra_config && active.extra_config.avatar) || "",
-      followers: active.follower_count ?? (active.extra_config && active.extra_config.followers_count) ?? null,
-      lastSynced: active.last_synced_at || active.updated_at,
+      displayName,
+      handle,
+      avatar: ex.avatar || (ex.pages?.[0]?.avatar) || "",
+      followers: liveCount ?? active.follower_count ?? ex.followers_count ?? null,
+      secondaryStat: liveSecondary,
+      lastSynced: latestAn?.created_at || active.last_synced_at || active.updated_at,
       issueMsg: errText,
       actionUrl: active.health_action_url || (slug === "threads" && isCheckpoint ? "https://www.threads.com/" : ""),
     };
@@ -212,7 +263,6 @@
     ]);
 
     state.brands = brandsRes.data || [];
-    // Fallback virtual brand if migration hasn't run yet
     if (!state.brands.length) {
       state.brands = [{
         id: "default-gkhackter",
@@ -238,6 +288,7 @@
     renderNav();
     renderCurrentView();
   }
+  window.loadAllData = loadAllData;
 
   /* ---------------- Navigation & Shell ---------------- */
   function renderShellMeta() {
@@ -251,7 +302,7 @@
 
     const connectedCount = SOCIAL_PLATFORMS.filter((p) => getPlatformStatus(p.slug, b.id).connected).length;
     const alert = hasAnyBrandAlert(b.id);
-    $("deskBrandSub").textContent = alert ? `${connectedCount}/4 • Action needed` : `${connectedCount}/4 channels connected`;
+    $("deskBrandSub").textContent = alert ? `${connectedCount}/4 • Action needed` : `${connectedCount}/4 channels live`;
     $("deskUserEmail").textContent = state.session?.user?.email || "";
   }
 
@@ -290,24 +341,7 @@
       analytics: "Analytics",
       settings: "Settings",
     };
-    $("pageTitle").textContent = titles[tabId] || "GK Studio";
-
-    const topBtn = $("btnTopAction");
-    if (tabId === "brands") {
-      topBtn.textContent = "+ New Brand";
-      topBtn.classList.remove("hidden");
-      topBtn.onclick = () => openBrandModal();
-    } else if (tabId === "queue") {
-      topBtn.textContent = "Scan Drive Queue";
-      topBtn.classList.remove("hidden");
-      topBtn.onclick = () => scanDriveQueue(topBtn);
-    } else if (tabId === "analytics") {
-      topBtn.textContent = "Generate Report";
-      topBtn.classList.remove("hidden");
-      topBtn.onclick = () => generateAnalytics(topBtn);
-    } else {
-      topBtn.classList.add("hidden");
-    }
+    if ($("deskPageTitle")) $("deskPageTitle").textContent = titles[tabId] || "GK Studio";
 
     renderNav();
     renderCurrentView();
@@ -320,6 +354,23 @@
     else if (state.view === "queue") renderQueueView();
     else if (state.view === "analytics") renderAnalyticsView();
     else if (state.view === "settings") renderSettingsView();
+  }
+
+  function renderVerifyProofHtml(slug) {
+    const pr = state.verifyProofs[slug];
+    if (!pr) return "";
+    if (!pr.ok) {
+      return `<div class="verify-proof-box err">
+        <strong>✗ Verification Failed</strong>
+        <div style="margin-top:3px">${esc(pr.error || "Check connection or reconnect.")}</div>
+      </div>`;
+    }
+    const items = (pr.details || []).map((d) => `<li>${esc(d)}</li>`).join("");
+    return `<div class="verify-proof-box">
+      <strong>✓ ${esc(pr.headline || "Verified Live")}</strong>
+      <div style="opacity:0.9;margin-top:2px">${esc(pr.account || slug)} &middot; Checked ${esc(pr.checkedAt)}</div>
+      ${items ? `<ul>${items}</ul>` : ""}
+    </div>`;
   }
 
   /* ---------------- VIEW 1: BRANDS & CHANNELS ---------------- */
@@ -339,8 +390,8 @@
     const alertHtml = alerts.map(({ platform, status }) => `
       <div class="alert-banner">
         <div>
-          <div class="alert-banner-title">${esc(platform.name)} requires attention for ${esc(b.name)}</div>
-          <div class="alert-banner-desc">${esc(status.issueMsg || "Please confirm your login or reconnect to resume automated publishing.")}</div>
+          <div class="alert-banner-title">${esc(platform.name)} needs a quick check for ${esc(b.name)}</div>
+          <div class="alert-banner-desc">${esc(status.issueMsg.slice(0, 180) || "Confirm your login on the app to resume automated posting.")}</div>
         </div>
         <div class="alert-banner-actions">
           ${status.actionUrl ? `<a class="btn btn-warn btn-sm" href="${esc(status.actionUrl)}" target="_blank" rel="noopener">Fix on ${esc(platform.name)} ↗</a>` : ""}
@@ -363,7 +414,7 @@
       const identityHtml = st.connected || st.health === "action_needed" || st.health === "expired"
         ? `<div class="channel-identity">
             ${st.avatar
-              ? `<img class="acct-avatar" src="${esc(st.avatar)}" alt="" loading="lazy" onerror="this.style.display='none'" />`
+              ? `<img class="acct-avatar" src="${esc(st.avatar)}" alt="${esc(st.displayName)}" loading="lazy" onerror="this.outerHTML='<span class=acct-avatar>${esc(initials(st.displayName))}</span>'" />`
               : `<span class="acct-avatar">${esc(initials(st.displayName))}</span>`}
             <div class="acct-meta">
               <div class="acct-name">${esc(st.displayName)}</div>
@@ -371,28 +422,33 @@
             </div>
           </div>
           <div class="channel-metric">
-            <div><span class="metric-num tabular">${st.followers != null ? fmtNum(st.followers) : "Live"}</span><span class="metric-unit">${st.followers != null ? p.unit : "Synced"}</span></div>
-            <span class="metric-sync">${esc(timeAgo(st.lastSynced))}</span>
+            <div>
+              <span class="metric-num tabular">${st.followers != null ? fmtNum(st.followers) : "Active"}</span>
+              <span class="metric-unit">${st.followers != null ? p.unit : "Connected"}</span>
+            </div>
+            <span class="metric-sync">${esc(st.secondaryStat || timeAgo(st.lastSynced))}</span>
           </div>`
         : `<div class="channel-identity">
-            <div class="muted" style="font-size:12.5px">Connect your ${esc(p.name)} account with 1 click. No API keys or developer setup needed.</div>
+            <div class="muted" style="font-size:12.5px">Connect your ${esc(p.name)} account with 1 click. No API keys or developer apps needed.</div>
           </div>`;
 
       const issueHtml = st.issueMsg && (st.health === "action_needed" || st.health === "expired")
         ? `<div class="channel-issue">${esc(st.issueMsg.slice(0, 140))}</div>`
         : "";
 
+      const proofHtml = renderVerifyProofHtml(p.slug);
+
       let footerHtml = `<button class="btn btn-primary btn-sm btn-full" onclick="connectSocial('${p.slug}')">Connect ${esc(p.name)}</button>`;
       if (st.health === "action_needed" && st.actionUrl) {
         footerHtml = `
-          <a class="btn btn-warn btn-sm" style="flex:1" href="${esc(st.actionUrl)}" target="_blank" rel="noopener">Fix ↗</a>
-          <button class="btn btn-secondary btn-sm" onclick="verifyPlatform('${p.slug}', this)">Re-check</button>
+          <a class="btn btn-warn btn-sm" style="flex:1" href="${esc(st.actionUrl)}" target="_blank" rel="noopener">Fix on ${esc(p.name)} ↗</a>
+          <button class="btn btn-secondary btn-sm" onclick="verifyPlatform('${p.slug}', this)">Verify</button>
         `;
       } else if (st.connected || st.health === "expired") {
         footerHtml = `
-          <button class="btn btn-secondary btn-sm" style="flex:1" onclick="verifyPlatform('${p.slug}', this)">Verify</button>
+          <button class="btn btn-secondary btn-sm" style="flex:1" onclick="verifyPlatform('${p.slug}', this)">Verify Live</button>
           <button class="btn btn-ghost btn-sm" onclick="connectSocial('${p.slug}')">Reconnect</button>
-          ${!st.viaFacebook && st.accountId ? `<button class="btn btn-danger-ghost btn-sm" onclick="disconnectAccount('${st.accountId}')">✕</button>` : ""}
+          ${!st.viaFacebook && st.accountId ? `<button class="btn btn-danger-ghost btn-sm" title="Disconnect" onclick="disconnectAccount('${st.accountId}')">✕</button>` : ""}
         `;
       }
 
@@ -407,6 +463,7 @@
           </div>
           ${identityHtml}
           ${issueHtml}
+          ${proofHtml}
           <div class="channel-footer">${footerHtml}</div>
         </article>
       `;
@@ -414,27 +471,18 @@
 
     const defs = b.brand_defaults || {};
     container.innerHTML = `
-      ${alertHtml}
-      <div class="card" style="margin-bottom:16px">
-        <div class="card-head" style="margin-bottom:0">
-          <div style="display:flex;align-items:center;gap:12px">
-            <span class="brand-avatar" style="width:42px;height:42px;font-size:15px;border-radius:12px">${esc(initials(b.name))}</span>
-            <div>
-              <h2 class="card-title" style="font-size:17px">${esc(b.name)}</h2>
-              <p class="card-sub">
-                Drive: <strong>${b.drive_mode === "custom_drive" ? "Dedicated Brand Drive" : "Folder in Main Drive"}</strong>
-                &middot; Language: <strong>${esc((defs.language || "hi").toUpperCase())}</strong>
-                &middot; Trial Reels: <strong>${defs.trial_reel_default ? "On (" + esc(defs.trial_graduation_strategy || "SS_PERFORMANCE") + ")" : "Off"}</strong>
-              </p>
-            </div>
-          </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button class="btn btn-secondary btn-sm" onclick="openBrandModal('${esc(b.id)}')">Edit Defaults</button>
-            <button class="btn btn-ghost btn-sm" onclick="openBrandSwitcher()">Switch Brand (${state.brands.length})</button>
-          </div>
+      <div class="page-header">
+        <div>
+          <h2>${esc(b.name)}</h2>
+          <p>${b.drive_mode === "custom_drive" ? "Dedicated Brand Drive" : "Folder in Main Drive"} &middot; ${esc((defs.language || "hi").toUpperCase())} &middot; Trial Reels: ${defs.trial_reel_default ? "On" : "Off"}</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-secondary btn-sm" onclick="openBrandModal('${esc(b.id)}')">Edit Brand</button>
+          <button class="btn btn-primary btn-sm" onclick="openBrandModal()">+ New Brand</button>
         </div>
       </div>
 
+      ${alertHtml}
       <div class="grid-4">${cardsHtml}</div>
     `;
   }
@@ -454,22 +502,24 @@
         return `<span class="pill ${cls}" style="padding:2px 7px;font-size:11px">${short}</span>`;
       }).join(" ");
       return `
-        <tr>
-          <td><strong>${esc(b.name)}</strong><div class="muted" style="font-size:11.5px">${esc(b.slug)}</div></td>
-          <td>${b.drive_mode === "custom_drive" ? "Separate Drive" : "Main Drive Folder"}</td>
-          <td><div style="display:flex;gap:5px;flex-wrap:wrap">${dots}</div></td>
-          <td style="text-align:right">
+        <div class="metric-row" style="flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+          <div>
+            <div style="font-weight:600;font-size:13.5px">${esc(b.name)}</div>
+            <div class="muted" style="font-size:12px">${b.drive_mode === "custom_drive" ? "Separate Drive" : "Main Drive Folder"} &middot; ${esc(b.slug)}</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+            ${dots}
             <button class="btn btn-secondary btn-sm" onclick="setActiveBrandAndOpen('${esc(b.id)}')">Manage</button>
-          </td>
-        </tr>
+          </div>
+        </div>
       `;
     }).join("");
 
     container.innerHTML = `
-      <div class="card-head">
+      <div class="page-header">
         <div>
-          <h2 class="card-title" style="font-size:16px">Core Workspace Connections</h2>
-          <p class="card-sub">Connect 1 Primary GitHub and 1 Primary Google Drive once — shared across all your brands.</p>
+          <h2>Account Connections</h2>
+          <p>1 Primary GitHub + 1 Primary Google Drive shared across all brands.</p>
         </div>
         <span class="pill ${readyCount === 2 ? "pill-ok" : "pill-warn"}">${readyCount}/2 Engine Ready</span>
       </div>
@@ -492,8 +542,9 @@
             <div><strong>${esc(ghAcc ? ghAcc.account_label : "Not linked")}</strong></div>
             <span class="metric-sync">gk-video-engine</span>
           </div>
+          ${renderVerifyProofHtml("github")}
           <div class="channel-footer">
-            <button class="btn btn-secondary btn-sm" style="flex:1" onclick="verifyPlatform('github', this)">Verify</button>
+            <button class="btn btn-secondary btn-sm" style="flex:1" onclick="verifyPlatform('github', this)">Verify Live</button>
             <button class="btn btn-primary btn-sm" style="flex:1" onclick="connectWorkspace('github')">${ghAcc ? "Reconnect" : "Connect GitHub"}</button>
           </div>
         </article>
@@ -515,8 +566,9 @@
             <div><strong>${esc(drvAcc ? drvAcc.account_label : "Not linked")}</strong></div>
             <span class="metric-sync">${drvAcc ? esc(timeAgo(drvAcc.updated_at)) : "1-Click OAuth"}</span>
           </div>
+          ${renderVerifyProofHtml("google-drive")}
           <div class="channel-footer">
-            <button class="btn btn-secondary btn-sm" style="flex:1" onclick="verifyPlatform('google-drive', this)">Verify</button>
+            <button class="btn btn-secondary btn-sm" style="flex:1" onclick="verifyPlatform('google-drive', this)">Verify Live</button>
             <button class="btn btn-primary btn-sm" style="flex:1" onclick="connectSocial('google-drive')">${drvAcc ? "Reconnect" : "Connect Drive"}</button>
           </div>
         </article>
@@ -525,24 +577,17 @@
       <div class="card section-gap">
         <div class="card-head">
           <div>
-            <h3 class="card-title">All Brands Health Matrix</h3>
-            <p class="card-sub">Spot disconnected or checkpointed channels across all brands in 1 second.</p>
+            <h3 class="card-title">All Brands Health</h3>
+            <p class="card-sub">Check every brand's 4 channels at a glance.</p>
           </div>
           <button class="btn btn-primary btn-sm" onclick="openBrandModal()">+ New Brand</button>
         </div>
-        <div class="table-wrap">
-          <table class="data-table">
-            <thead>
-              <tr><th>Brand</th><th>Drive Mode</th><th>Channels</th><th></th></tr>
-            </thead>
-            <tbody>${matrixRows}</tbody>
-          </table>
-        </div>
+        <div class="metric-list">${matrixRows}</div>
       </div>
 
       <details class="card section-gap">
         <summary style="cursor:pointer;font-weight:600;font-size:13.5px">Advanced: MCP Gateway Credentials (Optional)</summary>
-        <p class="card-sub" style="margin-top:6px">Only needed if connecting external MCP clients. Regular creators never need this.</p>
+        <p class="card-sub" style="margin-top:6px">Only needed for external MCP clients.</p>
         <div class="grid-2" style="margin-top:12px">
           <div class="field" style="margin-bottom:0">
             <label>MCP Gateway URL</label>
@@ -594,12 +639,12 @@
           }[r.status] || "pill-idle";
 
           const targets = [
-            { key: "youtube", label: "YT Short", data: pr.youtube },
-            { key: "instagram_reel", label: pr.instagram_reel?.is_trial ? "IG Trial Reel" : "IG Reel", data: pr.instagram_reel },
-            { key: "instagram_story", label: "IG Story", data: pr.instagram_story },
-            { key: "facebook_reel", label: "FB Reel", data: pr.facebook_reel },
-            { key: "facebook_story", label: "FB Story", data: pr.facebook_story },
-            { key: "threads", label: "Threads", data: pr.threads },
+            { label: "YT Short", data: pr.youtube },
+            { label: pr.instagram_reel?.is_trial ? "IG Trial Reel" : "IG Reel", data: pr.instagram_reel },
+            { label: "IG Story", data: pr.instagram_story },
+            { label: "FB Reel", data: pr.facebook_reel },
+            { label: "FB Story", data: pr.facebook_story },
+            { label: "Threads", data: pr.threads },
           ].filter((t) => t.data);
 
           const pills = targets.map((t) => {
@@ -616,10 +661,10 @@
                 : `<div class="queue-thumb">9:16</div>`}
               <div class="queue-body">
                 <div class="queue-top">
-                  <div>
+                  <div style="min-width:0;flex:1">
                     <div class="queue-title">${esc(r.youtube_title || r.slug)}</div>
                     <div class="queue-meta tabular">
-                      ${esc(r.slug)} &middot; ${esc(fmtIst(r.schedule_ist))}
+                      ${esc(fmtIst(r.schedule_ist))}
                       ${r.schema_version === "2.0" ? ' &middot; <span style="color:var(--accent);font-weight:600">v2.0</span>' : ""}
                     </div>
                   </div>
@@ -633,20 +678,25 @@
             </article>
           `;
         }).join("")
-      : `<div class="card" style="text-align:center;padding:36px 20px">
+      : `<div class="card" style="text-align:center;padding:34px 18px">
           <div style="font-weight:600;margin-bottom:4px">No posts in this view</div>
-          <div class="muted" style="font-size:13px">Drop a Schema v2.0 JSON in your brand's Drive queue folder and click Scan Drive Queue.</div>
+          <div class="muted" style="font-size:13px">Drop a Schema v2.0 JSON in your brand's Drive queue folder and tap Scan Drive Queue.</div>
         </div>`;
 
     container.innerHTML = `
+      <div class="page-header">
+        <div>
+          <h2>Publish Queue</h2>
+          <p>Tap any post to inspect per-platform links, First Comment, or retry.</p>
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="scanDriveQueue(this)">Scan Drive Queue</button>
+      </div>
+
       <div class="filter-bar">
         ${filters.map((f) => `
           <button class="filter-pill ${state.queueFilter === f.id ? "active" : ""}" onclick="setQueueFilter('${f.id}')">${f.label}</button>
         `).join("")}
-        <div style="margin-left:auto;display:flex;gap:6px">
-          <button class="btn btn-secondary btn-sm" onclick="toggleQueueScope()">${state.queueScope === "brand" ? "This Brand" : "All Brands"}</button>
-          <button class="btn btn-ghost btn-sm" onclick="loadAllData()">↻ Refresh</button>
-        </div>
+        <button class="btn btn-secondary btn-sm" style="margin-left:auto" onclick="toggleQueueScope()">${state.queueScope === "brand" ? "This Brand" : "All Brands"}</button>
       </div>
       <div class="queue-list">${listHtml}</div>
     `;
@@ -695,7 +745,7 @@
     $("qdBody").innerHTML = `
       ${r.release_urls?.thumbnail ? `<img src="${esc(r.release_urls.thumbnail)}" alt="" style="width:100%;max-height:220px;object-fit:cover;border-radius:12px;margin-bottom:14px;border:1px solid var(--border-default)" />` : ""}
       <div style="margin-bottom:16px">
-        <div style="font-weight:600;font-size:12.5px;color:var(--text-muted);text-transform:uppercase;margin-bottom:6px">Platform Status</div>
+        <div style="font-weight:600;font-size:12px;color:var(--text-muted);text-transform:uppercase;margin-bottom:6px">Platform Status</div>
         ${targetRows || '<p class="muted">No platform results yet.</p>'}
       </div>
       ${firstComment ? `
@@ -715,7 +765,7 @@
     $("queueDrawer").classList.remove("hidden");
   };
 
-  /* ---------------- VIEW 4: ANALYTICS OVERVIEW ---------------- */
+  /* ---------------- VIEW 4: ANALYTICS OVERVIEW (FIXED FOR v21 + v1 PAYLOADS) ---------------- */
   function renderAnalyticsView() {
     const container = $("view-analytics");
     const b = getActiveBrand();
@@ -723,9 +773,13 @@
 
     if (!rows.length) {
       container.innerHTML = `
-        <div class="card" style="text-align:center;padding:40px 20px">
+        <div class="page-header">
+          <div><h2>Analytics</h2><p>Weekly cross-platform performance</p></div>
+          <button class="btn btn-primary btn-sm" onclick="generateAnalytics(this)">Generate Report</button>
+        </div>
+        <div class="card" style="text-align:center;padding:38px 18px">
           <div style="font-weight:600;margin-bottom:6px">No weekly analytics reports yet</div>
-          <p class="muted" style="margin:0 0 16px">Click Generate Report to pull the last 7 days from YouTube, Instagram, and Facebook.</p>
+          <p class="muted" style="margin:0 0 16px">Tap Generate Report to pull the last 7 days from YouTube, Instagram, and Facebook.</p>
           <button class="btn btn-primary" onclick="generateAnalytics(this)">Generate Weekly Report</button>
         </div>
       `;
@@ -737,57 +791,91 @@
     const yt = p.youtube || {};
     const ig = p.instagram || {};
     const fb = p.facebook || {};
-    const igReach = (ig.account || []).find((m) => m.name === "reach")?.value;
+
+    // Support BOTH v21 payload schema AND legacy v1 schema!
+    const ytViews = yt.week?.views ?? yt.views ?? yt.channel?.totalViews ?? null;
+    const ytWatchMin = yt.week?.estimatedMinutesWatched ?? yt.watchMinutes ?? null;
+    const ytAvgPct = yt.week?.averageViewPercentage ?? yt.avgViewPct ?? null;
+    const ytSubs = yt.channel?.subscribers ?? null;
+
+    const igReach = ig.weeklyTotals?.reach ?? ig.accountTotals?.reach ?? (ig.account || []).find((m) => m.name === "reach")?.value ?? ig.allTime?.totals?.reach ?? null;
+    const igFollowers = ig.profile?.followers_count ?? null;
+    const igReelsCount = (ig.reels || []).length;
+
+    const fbFollowers = fb.profile?.followers ?? fb.totals?.followers ?? null;
+    const fbReelViews = fb.weeklyReelTotals?.totalPlays ?? fb.allTimeReelTotals?.totalPlays ?? fb.totals?.reelViews ?? null;
 
     const weekOptions = rows.map((w, i) => `<option value="${i}" ${i === state.selectedWeekIdx ? "selected" : ""}>Week ending ${esc(w.week_ending)}</option>`).join("");
 
-    const ytRows = (yt.perVideo || []).slice(0, 8).map((v) => `
-      <tr>
-        <td><a href="https://www.youtube.com/watch?v=${esc(v.video)}" target="_blank" rel="noopener">${esc(v.title || v.video)}</a></td>
-        <td class="tabular">${fmtNum(v.views)}</td>
-        <td class="tabular">${fmtNum(v.likes)}</td>
-        <td class="tabular">${fmtNum(v.comments)}</td>
-      </tr>
-    `).join("");
+    const ytListHtml = (yt.perVideo || []).slice(0, 8).map((v) => {
+      const vidId = v.id || v.video || "";
+      const vViews = v.weekViews ?? v.liveViews ?? v.views ?? 0;
+      const vLikes = v.liveLikes ?? v.likes ?? 0;
+      const vComments = v.liveComments ?? v.comments ?? 0;
+      const vRet = v.avgViewPct != null ? Number(v.avgViewPct).toFixed(1) + "%" : null;
+      return `
+        <div class="metric-row">
+          <a class="metric-row-title" href="https://www.youtube.com/watch?v=${esc(vidId)}" target="_blank" rel="noopener">${esc(v.title || vidId)}</a>
+          <div class="metric-row-stats tabular">
+            <span><strong>${fmtNum(vViews)}</strong> views</span>
+            <span><strong>${fmtNum(vLikes)}</strong> likes</span>
+            <span><strong>${fmtNum(vComments)}</strong> comments</span>
+            ${vRet ? `<span><strong>${vRet}</strong> avg view</span>` : ""}
+          </div>
+        </div>
+      `;
+    }).join("");
 
-    const igRows = (ig.reels || []).slice(0, 8).map((r) => `
-      <tr>
-        <td style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.caption || r.id)}</td>
-        <td class="tabular">${fmtNum(r.views)}</td>
-        <td class="tabular">${fmtNum(r.reach)}</td>
-        <td class="tabular">${fmtNum(r.saves)}</td>
-        <td class="tabular">${r.avgWatchMs ? (Number(r.avgWatchMs) / 1000).toFixed(1) + "s" : "—"}</td>
-      </tr>
-    `).join("");
+    const igListHtml = (ig.reels || []).slice(0, 8).map((r) => {
+      const avgSec = r.avgWatchMs ? (Number(r.avgWatchMs) / 1000).toFixed(1) + "s" : (r.avgWatchSec ? Number(r.avgWatchSec).toFixed(1) + "s" : null);
+      return `
+        <div class="metric-row">
+          <div class="metric-row-title">${r.permalink ? `<a href="${esc(r.permalink)}" target="_blank" rel="noopener">${esc(r.caption || r.id)}</a>` : esc(r.caption || r.id)}</div>
+          <div class="metric-row-stats tabular">
+            <span><strong>${fmtNum(r.views)}</strong> views</span>
+            <span><strong>${fmtNum(r.reach)}</strong> reach</span>
+            <span><strong>${fmtNum(r.likes)}</strong> likes</span>
+            <span><strong>${fmtNum(r.saves)}</strong> saves</span>
+            ${avgSec ? `<span><strong>${avgSec}</strong> avg watch</span>` : ""}
+          </div>
+        </div>
+      `;
+    }).join("");
 
     container.innerHTML = `
-      <div class="card-head">
-        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-          <select class="select" style="width:auto" onchange="selectAnalyticsWeek(this.value)">${weekOptions}</select>
-          ${active.drive_url ? `<a class="btn btn-secondary btn-sm" href="${esc(active.drive_url)}" target="_blank" rel="noopener">Open Weekly Report in Drive ↗</a>` : ""}
+      <div class="page-header">
+        <div>
+          <h2>Analytics</h2>
+          <p>Live 7-day &amp; profile performance for ${esc(b?.name || "Brand")}</p>
         </div>
+        <button class="btn btn-primary btn-sm" onclick="generateAnalytics(this)">Generate Report</button>
+      </div>
+
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px">
+        <select class="select" style="width:auto;min-width:190px" onchange="selectAnalyticsWeek(this.value)">${weekOptions}</select>
+        ${active.drive_url ? `<a class="btn btn-secondary btn-sm" href="${esc(active.drive_url)}" target="_blank" rel="noopener">Open Weekly Report in Drive ↗</a>` : ""}
       </div>
 
       <div class="kpi-grid">
         <div class="kpi-card">
-          <div class="kpi-label">YouTube Views</div>
-          <div class="kpi-value tabular">${fmtNum(yt.views)}</div>
-          <div class="kpi-sub">${fmtNum(yt.watchMinutes)} min watched</div>
+          <div class="kpi-label">YouTube Views (7d)</div>
+          <div class="kpi-value tabular">${fmtNum(ytViews)}</div>
+          <div class="kpi-sub">${ytSubs != null ? fmtNum(ytSubs) + " subscribers" : (fmtNum(ytWatchMin) + " min watched")}</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label">YouTube Avg View %</div>
-          <div class="kpi-value tabular">${yt.avgViewPct != null ? Number(yt.avgViewPct).toFixed(1) + "%" : "—"}</div>
-          <div class="kpi-sub">7-day retention</div>
+          <div class="kpi-label">YouTube Retention</div>
+          <div class="kpi-value tabular">${ytAvgPct != null ? Number(ytAvgPct).toFixed(1) + "%" : "—"}</div>
+          <div class="kpi-sub">${fmtNum(ytWatchMin)} min watched</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label">Instagram Reach</div>
           <div class="kpi-value tabular">${fmtNum(igReach)}</div>
-          <div class="kpi-sub">${(ig.reels || []).length} reels tracked</div>
+          <div class="kpi-sub">${igFollowers != null ? fmtNum(igFollowers) + " followers · " : ""}${igReelsCount} reels</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label">Facebook Followers</div>
-          <div class="kpi-value tabular">${fmtNum(fb.totals?.followers)}</div>
-          <div class="kpi-sub">${fmtNum(fb.totals?.reelViews)} reel views</div>
+          <div class="kpi-value tabular">${fmtNum(fbFollowers)}</div>
+          <div class="kpi-sub">${fmtNum(fbReelViews)} reel plays</div>
         </div>
       </div>
 
@@ -796,24 +884,14 @@
           <div class="card-head">
             <div style="display:flex;align-items:center;gap:8px">${BrandIcons.youtube(20)}<h3 class="card-title">YouTube Top Videos</h3></div>
           </div>
-          <div class="table-wrap">
-            <table class="data-table">
-              <thead><tr><th>Video</th><th>Views</th><th>Likes</th><th>Comments</th></tr></thead>
-              <tbody>${ytRows || '<tr><td colspan="4" class="muted">No videos in this window.</td></tr>'}</tbody>
-            </table>
-          </div>
+          <div class="metric-list">${ytListHtml || '<p class="muted">No videos in this window.</p>'}</div>
         </div>
 
         <div class="card">
           <div class="card-head">
             <div style="display:flex;align-items:center;gap:8px">${BrandIcons.instagram(20)}<h3 class="card-title">Instagram Reels</h3></div>
           </div>
-          <div class="table-wrap">
-            <table class="data-table">
-              <thead><tr><th>Caption</th><th>Views</th><th>Reach</th><th>Saves</th><th>Avg Watch</th></tr></thead>
-              <tbody>${igRows || '<tr><td colspan="5" class="muted">No reels in this window.</td></tr>'}</tbody>
-            </table>
-          </div>
+          <div class="metric-list">${igListHtml || '<p class="muted">No reels in this window.</p>'}</div>
         </div>
       </div>
     `;
@@ -826,11 +904,14 @@
     const container = $("view-settings");
     const theme = localStorage.getItem("gk_theme") || "system";
     container.innerHTML = `
+      <div class="page-header">
+        <div><h2>Settings</h2><p>Appearance, workspace account &amp; preferences</p></div>
+      </div>
       <div class="grid-2">
         <div class="card">
           <h3 class="card-title">Appearance</h3>
           <p class="card-sub">Switch between crisp Light mode and Dark mode anytime.</p>
-          <div style="display:flex;gap:8px;margin-top:14px">
+          <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
             <button class="btn ${theme === "light" ? "btn-primary" : "btn-secondary"} btn-sm" onclick="setThemeMode('light')">Light</button>
             <button class="btn ${theme === "dark" ? "btn-primary" : "btn-secondary"} btn-sm" onclick="setThemeMode('dark')">Dark</button>
             <button class="btn ${theme === "system" ? "btn-primary" : "btn-secondary"} btn-sm" onclick="setThemeMode('system')">System</button>
@@ -855,12 +936,12 @@
     renderSettingsView();
   };
 
-  /* ---------------- Actions (Central OAuth, Brand CRUD, Workers) ---------------- */
+  /* ---------------- Actions (Central OAuth, Live Verify Proof, Brand CRUD) ---------------- */
   window.connectSocial = async (slug) => {
     const b = getActiveBrand();
     let targetSlug = slug;
     let label = b ? `${b.name} — ${slug}` : slug;
-    if (slug === "instagram") targetSlug = "facebook"; // Meta Business Login links IG + FB Page together
+    if (slug === "instagram") targetSlug = "facebook";
 
     const conn = findConnector(targetSlug);
     if (!conn) return toast("Connector not configured on server yet.", "err");
@@ -881,11 +962,8 @@
         }),
       });
       const out = await res.json();
-      if (out.authorize_url) {
-        window.location.href = out.authorize_url;
-      } else {
-        toast(out.error || "Could not start sign-in.", "err");
-      }
+      if (out.authorize_url) window.location.href = out.authorize_url;
+      else toast(out.error || "Could not start sign-in.", "err");
     } catch (e) {
       toast("Connection error: " + e.message, "err");
     }
@@ -922,11 +1000,23 @@
         body: JSON.stringify({ slug, brand_id: getActiveBrand()?.id || null }),
       });
       const out = await res.json();
+      const nowLabel = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
+      state.verifyProofs[slug] = {
+        ok: !!out.ok,
+        headline: out.headline || (out.ok ? "Connected & Verified" : "Verification Failed"),
+        account: out.account || slug,
+        provider: out.provider || slug,
+        details: out.details || [],
+        error: out.error || "",
+        checkedAt: nowLabel,
+      };
       if (!out.ok) toast(`${slug}: ${out.error || "Verification failed"}`, "warn");
-      else toast(`${out.headline || "Connected"} (${out.account || slug})`, "ok");
-      await loadAllData();
+      else toast(`Verified: ${out.account || slug}`, "ok");
+      renderCurrentView();
     } catch (e) {
+      state.verifyProofs[slug] = { ok: false, error: e.message, checkedAt: "now" };
       toast("Verify failed: " + e.message, "err");
+      renderCurrentView();
     } finally {
       btn.disabled = false;
       btn.textContent = orig;
@@ -969,15 +1059,8 @@
     }).join("") || '<p class="muted" style="text-align:center;padding:12px">No matching brands.</p>';
   }
 
-  window.selectBrandFromModal = (id) => {
-    setActiveBrand(id);
-    closeModal("switcherModal");
-  };
-
-  window.setActiveBrandAndOpen = (id) => {
-    setActiveBrand(id);
-    switchTab("brands");
-  };
+  window.selectBrandFromModal = (id) => { setActiveBrand(id); closeModal("switcherModal"); };
+  window.setActiveBrandAndOpen = (id) => { setActiveBrand(id); switchTab("brands"); };
 
   window.openBrandModal = (brandId) => {
     const existing = brandId ? state.brands.find((b) => b.id === brandId && !b._virtual) : null;
@@ -1045,7 +1128,7 @@
     }
   }
 
-  async function scanDriveQueue(btn) {
+  window.scanDriveQueue = async (btn) => {
     const orig = btn.textContent;
     btn.disabled = true;
     btn.innerHTML = '<span class="spinner"></span> Scanning';
@@ -1066,7 +1149,7 @@
       btn.disabled = false;
       btn.textContent = orig;
     }
-  }
+  };
 
   window.retryQueueJob = async (id, btn) => {
     btn.disabled = true;
@@ -1199,7 +1282,6 @@
       }
     });
 
-    // OAuth callback toast
     const params = new URLSearchParams(window.location.search);
     if (params.has("oauth_success")) {
       toast("Account connected successfully!", "ok");
