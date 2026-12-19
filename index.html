@@ -1,146 +1,278 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex, notranslate">
-<meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
-<meta name="bingbot" content="noindex, nofollow, noarchive, nosnippet">
-
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#04050c" />
-  <title>Dashboard — GK Connector Bridge</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/css/app.css?v=20261217b" />
-<link rel="icon" type="image/png" sizes="32x32" href="/Gksmm/assets/img/favicon-32.png">
-<link rel="icon" type="image/png" sizes="192x192" href="/Gksmm/assets/img/logo-192.png">
-<link rel="apple-touch-icon" sizes="180x180" href="/Gksmm/assets/img/apple-touch-icon.png">
-<meta name="theme-color" content="#0b0d12">
+  <meta name="robots" content="noindex, nofollow, noarchive, nosnippet" />
+  <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#090D16" media="(prefers-color-scheme: dark)" />
+  <title>GK Studio — Multi-Brand Social Automation</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/css/saas.css?v=20261219" />
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/logo-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png" />
+  <script>
+    (function () {
+      const saved = localStorage.getItem("gk_theme") || "system";
+      const dark = saved === "dark" || (saved === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+      if (dark) document.documentElement.classList.add("dark");
+    })();
+  </script>
 </head>
-<body data-page="dashboard">
-  <div class="bg-stage"></div>
-  <div class="bg-grid"></div>
-  <canvas id="gl" aria-hidden="true"></canvas>
+<body>
+  <div id="toastHost" class="toast-host" aria-live="polite"></div>
 
-  <header class="app-header">
-    <a class="brand" href="index.html">
-      <img src="/Gksmm/assets/img/logo-64.png" alt="GK Social Media" style="width:34px;height:34px;border-radius:9px;display:block">
-      <span>Connector Bridge</span>
-    </a>
-    <nav class="tabs" id="mainNav" aria-label="Main">
-      <a class="tab" href="index.html" data-page="dashboard">Dashboard</a>
-      <a class="tab" href="connectors.html" data-page="connectors">Connectors</a>
-      <a class="tab" href="voice.html" data-page="voice">Voice Studio</a>
-      <a class="tab" href="hosting.html" data-page="video">Video Hosting</a>
-      <a class="tab" href="publish.html" data-page="publish">Publish Studio</a>
-      <a class="tab" href="queue.html" data-page="queue">Publish Queue</a>
-      <a class="tab" href="analytics.html" data-page="analytics">Analytics</a>
-    </nav>
-    <div class="header-right">
-      <span id="userEmail" class="muted"></span>
-      <button id="logoutBtn" class="btn ghost sm hidden">Logout</button>
-      <button class="nav-toggle" id="navToggle" aria-label="Toggle menu" aria-expanded="false">☰</button>
-    </div>
-  </header>
-
-  <div id="banner" class="banner hidden"></div>
-
-  <main class="app">
-    <section id="authSection" class="card auth-card hidden">
-      <h2>Sign in</h2>
-      <p class="muted">Email + password. No verification step.</p>
-      <label>Email</label>
-      <input id="emailInput" type="email" placeholder="you@example.com" autocomplete="email" />
-      <label>Password</label>
-      <input id="passwordInput" type="password" placeholder="min 6 characters" autocomplete="current-password" />
-      <div class="row" style="margin-top:14px">
-        <button id="loginBtn" class="btn">Login</button>
-        <button id="signupBtn" class="btn secondary">Sign Up</button>
-      </div>
-      <p id="authMsg" class="status-msg"></p>
-    </section>
-
-    <div id="appSection" class="hidden">
-      <section class="hero reveal">
-        <h1 class="headline">Your content engine,<br />running on its own.</h1>
-        <p class="subhead">
-          Drive in, video out. Scripts become voiceovers, parts become a merged short,
-          and every platform gets its post — one video per day, no duplicates.
-        </p>
-        <div class="row" style="justify-content:center;margin-top:22px">
-          <a class="btn" href="queue.html">Open Publish Queue</a>
-          <a class="btn secondary" href="connectors.html">Manage Connectors</a>
-        </div>
-      </section>
-
-      <div class="stat-grid">
-        <div class="stat reveal">
-          <div class="k">Connectors</div>
-          <div class="v" id="stat-connectors">—</div>
-          <div class="s" id="stat-connectors-sub">connected tools</div>
-        </div>
-        <div class="stat reveal">
-          <div class="k">Active accounts</div>
-          <div class="v" id="stat-accounts">—</div>
-          <div class="s">ready to publish</div>
-        </div>
-        <div class="stat reveal">
-          <div class="k">In queue</div>
-          <div class="v" id="stat-queue">—</div>
-          <div class="s">waiting to run</div>
-        </div>
-        <div class="stat reveal">
-          <div class="k">Scheduled</div>
-          <div class="v" id="stat-scheduled">—</div>
-          <div class="s">live on platforms</div>
+  <!-- ==================== SIGN IN SCREEN ==================== -->
+  <section id="authScreen" class="auth-wrap hidden">
+    <div class="auth-box">
+      <div class="auth-brand">
+        <img src="assets/img/logo-64.png" alt="GK Studio" />
+        <div>
+          <h1>GK Studio</h1>
+          <p>Multi-brand publishing &amp; analytics</p>
         </div>
       </div>
 
-      <h2 class="headline" style="font-size:22px;margin:34px 0 16px">Jump in</h2>
+      <div class="field">
+        <label for="authEmail">Email</label>
+        <input id="authEmail" class="input" type="email" placeholder="you@example.com" autocomplete="email" />
+      </div>
+      <div class="field">
+        <label for="authPassword">Password</label>
+        <input id="authPassword" class="input" type="password" placeholder="Minimum 6 characters" autocomplete="current-password" />
+      </div>
+      <div style="display:flex;gap:8px;margin-top:16px">
+        <button id="btnLogin" class="btn btn-primary" style="flex:1">Sign In</button>
+        <button id="btnSignup" class="btn btn-secondary">Create Account</button>
+      </div>
+      <p id="authMsg" class="muted" style="margin:12px 0 0;font-size:12.5px;min-height:18px"></p>
 
-      <div class="nav-cards">
-        <a class="nav-card reveal" href="connectors.html">
-          <div class="ico">🔌</div>
-          <h3>Connectors &amp; Gateway</h3>
-          <p>Composio, ElevenLabs, GitHub and YouTube. One gateway URL for every tool.</p>
-        </a>
-        <a class="nav-card reveal" href="voice.html">
-          <div class="ico">🎙️</div>
-          <h3>Voice Studio</h3>
-          <p>Turn a script into an Aarush voiceover, with account failover built in.</p>
-        </a>
-        <a class="nav-card reveal" href="hosting.html">
-          <div class="ico">📦</div>
-          <h3>Video Hosting</h3>
-          <p>Upload big files straight to GitHub Releases and get public links back.</p>
-        </a>
-        <a class="nav-card reveal" href="publish.html">
-          <div class="ico">🚀</div>
-          <h3>Publish Studio</h3>
-          <p>YouTube, Instagram and Facebook in one pass, with scheduling per platform.</p>
-        </a>
-        <a class="nav-card reveal" href="queue.html">
-          <div class="ico">📅</div>
-          <h3>Publish Queue</h3>
-          <p>Drive folder in, scheduled video out. One video per day, enforced.</p>
-        </a>
+      <div class="footer-legal" style="margin-top:22px;padding-top:12px">
+        <div>
+          <a href="privacy-policy.html">Privacy</a>
+          <a href="terms-of-service.html">Terms</a>
+          <a href="data-deletion.html">Data Deletion</a>
+        </div>
       </div>
     </div>
-  </main>
+  </section>
+
+  <!-- ==================== MAIN SAAS SHELL ==================== -->
+  <div id="appShell" class="shell hidden">
+    <!-- Desktop Sidebar -->
+    <aside class="sidebar" aria-label="Primary Navigation">
+      <div class="sidebar-head">
+        <div class="brand-mark">
+          <img src="assets/img/logo-64.png" alt="GK Studio" />
+          <span>GK Studio</span>
+        </div>
+        <button id="btnThemeDesk" class="btn btn-ghost btn-sm" title="Toggle theme" aria-label="Toggle theme">◐</button>
+      </div>
+
+      <div class="sidebar-switcher">
+        <button id="btnBrandSwitcherDesk" class="switcher-btn" type="button">
+          <div class="switcher-left">
+            <span id="deskBrandAvatar" class="brand-avatar">GK</span>
+            <div class="switcher-meta">
+              <div id="deskBrandName" class="switcher-name">Loading…</div>
+              <div id="deskBrandSub" class="switcher-sub">Select brand</div>
+            </div>
+          </div>
+          <span class="muted">▾</span>
+        </button>
+      </div>
+
+      <nav class="sidebar-nav" id="deskNav"></nav>
+
+      <div class="sidebar-footer">
+        <button id="btnNewBrandSide" class="btn btn-secondary btn-sm btn-full">+ Create New Brand</button>
+        <div class="user-chip">
+          <span id="deskUserEmail" class="user-email"></span>
+          <button id="btnLogoutDesk" class="btn btn-ghost btn-sm" style="padding:4px 8px;min-height:28px">Logout</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div class="main-col">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="btnBrandSwitcherMob" class="mobile-brand-trigger" type="button">
+            <span id="mobBrandAvatar" class="brand-avatar" style="width:22px;height:22px;font-size:10px;border-radius:6px">GK</span>
+            <span id="mobBrandName">GK HACKTER</span>
+            <span class="muted">▾</span>
+          </button>
+          <h1 id="pageTitle" class="page-title">Brands</h1>
+        </div>
+        <div class="topbar-actions">
+          <button id="btnTopAction" class="btn btn-primary btn-sm hidden"></button>
+          <button id="btnThemeMob" class="btn btn-ghost btn-sm" title="Toggle theme" aria-label="Toggle theme">◐</button>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- VIEW 1: BRANDS & SOCIAL CHANNELS -->
+        <section id="view-brands" class="view-pane"></section>
+
+        <!-- VIEW 2: ACCOUNT CONNECTIONS HUB -->
+        <section id="view-connections" class="view-pane hidden"></section>
+
+        <!-- VIEW 3: PUBLISH QUEUE & v2.0 INSPECTOR -->
+        <section id="view-queue" class="view-pane hidden"></section>
+
+        <!-- VIEW 4: ANALYTICS OVERVIEW -->
+        <section id="view-analytics" class="view-pane hidden"></section>
+
+        <!-- VIEW 5: SETTINGS -->
+        <section id="view-settings" class="view-pane hidden"></section>
+
+        <footer class="footer-legal">
+          <div>
+            <strong>GK Studio</strong> — Multi-brand publishing &amp; analytics for YouTube, Instagram, Facebook &amp; Threads.
+          </div>
+          <div>
+            <a href="privacy-policy.html">Privacy Policy</a>
+            <a href="terms-of-service.html">Terms of Service</a>
+            <a href="data-deletion.html">Data Deletion</a>
+          </div>
+        </footer>
+      </main>
+    </div>
+  </div>
+
+  <!-- Mobile Fixed 5-Tab Bottom Nav -->
+  <nav id="mobileBottomNav" class="bottom-nav hidden" aria-label="Mobile Navigation"></nav>
+
+  <!-- ==================== BRAND SWITCHER MODAL ==================== -->
+  <div id="switcherModal" class="overlay center hidden" role="dialog" aria-modal="true" aria-label="Switch Brand">
+    <div class="modal-panel" style="max-width:440px">
+      <div class="card-head" style="margin-bottom:12px">
+        <div>
+          <h2 class="card-title">Switch Brand</h2>
+          <p class="card-sub">Manage 10–15+ brands from one workspace</p>
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="closeModal('switcherModal')">✕</button>
+      </div>
+      <div class="field">
+        <input id="brandSearchInput" class="input" type="search" placeholder="Search brands..." />
+      </div>
+      <div id="brandSwitcherList" style="display:flex;flex-direction:column;gap:6px;max-height:50vh;overflow-y:auto"></div>
+      <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border-default)">
+        <button class="btn btn-primary btn-full" onclick="closeModal('switcherModal'); openBrandModal()">+ Create New Brand</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CREATE / EDIT BRAND MODAL ==================== -->
+  <div id="brandModal" class="overlay center hidden" role="dialog" aria-modal="true" aria-label="Create Brand">
+    <div class="modal-panel">
+      <div class="card-head">
+        <div>
+          <h2 id="brandModalTitle" class="card-title">Create New Brand</h2>
+          <p class="card-sub">Each brand gets its own channels, Drive folder, and publishing defaults.</p>
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="closeModal('brandModal')">✕</button>
+      </div>
+
+      <input type="hidden" id="bmId" />
+
+      <div class="field">
+        <label for="bmName">Brand Name</label>
+        <input id="bmName" class="input" type="text" placeholder="e.g. GK HACKTER, AI Tools Daily" />
+        <div id="bmSlugPreview" class="muted" style="font-size:11.5px;margin-top:4px"></div>
+      </div>
+
+      <div class="field">
+        <label>Google Drive Storage Mode</label>
+        <label class="radio-card selected" id="bmDrivePrimaryCard">
+          <input type="radio" name="bmDriveMode" value="primary_folder" checked style="margin-top:3px" />
+          <div>
+            <div style="font-weight:600;font-size:13px">Use folder inside my Main Google Drive</div>
+            <div class="muted" style="font-size:12px">Best for running 10–15+ brands from one Drive. Uses the exact incoming / queue / published folder structure.</div>
+          </div>
+        </label>
+        <label class="radio-card" id="bmDriveCustomCard">
+          <input type="radio" name="bmDriveMode" value="custom_drive" style="margin-top:3px" />
+          <div>
+            <div style="font-weight:600;font-size:13px">Connect a separate Google Drive for this brand</div>
+            <div class="muted" style="font-size:12px">Ideal for isolated client or separate-account assets.</div>
+          </div>
+        </label>
+      </div>
+
+      <div class="grid-2" style="gap:10px">
+        <div class="field">
+          <label for="bmLang">Default Language</label>
+          <select id="bmLang" class="select">
+            <option value="hi">Hindi / Hinglish</option>
+            <option value="en">English</option>
+            <option value="gu">Gujarati</option>
+            <option value="mr">Marathi</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="bmCat">YouTube Category</label>
+          <select id="bmCat" class="select">
+            <option value="28">Science &amp; Technology (28)</option>
+            <option value="27">Education (27)</option>
+            <option value="24">Entertainment (24)</option>
+            <option value="26">Howto &amp; Style (26)</option>
+            <option value="22">People &amp; Blogs (22)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="toggle-row">
+        <div>
+          <div style="font-weight:600;font-size:13px">AI-Assisted Disclosure</div>
+          <div class="muted" style="font-size:12px">Auto-label synthetic/AI media across YouTube, IG, FB &amp; Threads</div>
+        </div>
+        <input id="bmAiDefault" type="checkbox" checked />
+      </div>
+
+      <div class="toggle-row">
+        <div>
+          <div style="font-weight:600;font-size:13px">Instagram Trial Reels Default</div>
+          <div class="muted" style="font-size:12px">Test new Reels with non-followers first (requires 100+ followers)</div>
+        </div>
+        <input id="bmTrialDefault" type="checkbox" />
+      </div>
+
+      <div class="field" style="margin-top:10px">
+        <label for="bmTrialStrat">Trial Reel Graduation Mode</label>
+        <select id="bmTrialStrat" class="select">
+          <option value="SS_PERFORMANCE">Automatic (SS_PERFORMANCE — graduates if it performs well)</option>
+          <option value="MANUAL">Manual (You decide when to share to main grid)</option>
+        </select>
+      </div>
+
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:18px">
+        <button class="btn btn-secondary" onclick="closeModal('brandModal')">Cancel</button>
+        <button id="btnSaveBrand" class="btn btn-primary">Save Brand</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== QUEUE v2.0 INSPECTOR DRAWER ==================== -->
+  <div id="queueDrawer" class="drawer-overlay hidden" role="dialog" aria-modal="true" aria-label="Post Inspector">
+    <div class="drawer-panel">
+      <div class="card-head" style="margin-bottom:12px">
+        <div style="min-width:0">
+          <h2 id="qdTitle" class="card-title">Post Details</h2>
+          <p id="qdSub" class="card-sub"></p>
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="closeModal('queueDrawer')">✕</button>
+      </div>
+      <div id="qdBody"></div>
+    </div>
+  </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
-  <script src="app.js?v=20261217b"></script>
-  <script src="assets/js/core.js"></script>
-<footer class="site-footer" style="max-width:820px;margin:44px auto 28px;padding:18px 22px 0;border-top:1px solid #1b2233;font-size:13.5px;color:#8b97ad;line-height:1.7">
-  <div><strong style="color:#e8ecf4">GK Connector Bridge</strong> — content management aur social media publishing tool. Aapke YouTube, Instagram aur Facebook account se juda rehta hai, content publish karta hai aur analytics dikhata hai.</div>
-  <div style="margin-top:10px">
-    <a href="privacy-policy.html" style="color:#8b97ad;text-decoration:none;margin-right:16px">Privacy Policy</a>
-    <a href="terms-of-service.html" style="color:#8b97ad;text-decoration:none;margin-right:16px">Terms of Service</a>
-    <a href="data-deletion.html" style="color:#8b97ad;text-decoration:none">Data Deletion</a>
-  </div>
-  <div style="margin-top:8px">Contact: <a href="mailto:rpusa9211@gmail.com" style="color:#8b97ad">rpusa9211@gmail.com</a></div>
-</footer>
+  <script src="assets/js/brand-icons.js?v=20261219"></script>
+  <script src="assets/js/saas-app.js?v=20261219"></script>
 </body>
 </html>
