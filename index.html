@@ -1,23 +1,28 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="robots" content="noindex, nofollow, noarchive, nosnippet" />
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>GK Studio — Multi-Brand Social Publishing &amp; Analytics</title>
   <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)" />
   <meta name="theme-color" content="#090D16" media="(prefers-color-scheme: dark)" />
-  <title>GK Studio — Multi-Brand Social Automation</title>
+  <script>
+    // Canonical domain redirect: never leave users on duplicate github.io URL
+    (function () {
+      if (location.hostname === "gkdigitaluniverse.github.io") {
+        var rest = location.pathname.replace(/^\/Gksmm(\/|$)/i, "/");
+        location.replace("https://gkgameuniverse.com" + rest + location.search + location.hash);
+      }
+    })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="assets/css/saas.css?v=20261219d" />
-  <link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png" />
-  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/logo-192.png" />
-  <link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/css/saas.css?v=20261219e" />
   <script>
     (function () {
-      const saved = localStorage.getItem("gk_theme") || "system";
-      const dark = saved === "dark" || (saved === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+      var saved = localStorage.getItem("gk_theme") || "system";
+      var dark = saved === "dark" || (saved === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
       if (dark) document.documentElement.classList.add("dark");
     })();
   </script>
@@ -25,106 +30,125 @@
 <body>
   <div id="toastHost" class="toast-host" aria-live="polite"></div>
 
-  <!-- ==================== SIGN IN SCREEN ==================== -->
-  <section id="authScreen" class="auth-wrap hidden">
-    <div class="auth-box">
-      <div class="auth-brand">
-        <img src="assets/img/logo-64.png" alt="GK Studio" />
-        <div>
-          <h1>GK Studio</h1>
-          <p>Multi-brand publishing &amp; analytics</p>
-        </div>
+  <!-- ==================== AUTH SCREEN ==================== -->
+  <main id="authScreen" class="auth-wrap hidden">
+    <section class="auth-card">
+      <div class="auth-head">
+        <div class="auth-logo" id="authLogoSlot"></div>
+        <button id="btnLangAuth" class="lang-pill" type="button" onclick="toggleLang()" title="Switch Hindi / English">हिं / EN</button>
       </div>
+      <h1 class="auth-title" id="authTitle">Sign in to GK Studio</h1>
+      <p class="auth-sub" id="authSub">Manage unlimited brands, social channels, scheduled queues, and weekly analytics from one workspace.</p>
 
       <div class="field">
-        <label for="authEmail">Email</label>
-        <input id="authEmail" class="input" type="email" placeholder="you@example.com" autocomplete="email" />
+        <label for="authEmail" id="lblAuthEmail">Email</label>
+        <input id="authEmail" type="email" autocomplete="email" placeholder="you@example.com" />
       </div>
       <div class="field">
-        <label for="authPassword">Password</label>
-        <input id="authPassword" class="input" type="password" placeholder="Minimum 6 characters" autocomplete="current-password" />
+        <label for="authPassword" id="lblAuthPass">Password</label>
+        <input id="authPassword" type="password" autocomplete="current-password" placeholder="••••••••" />
       </div>
-      <div style="display:flex;gap:8px;margin-top:16px">
-        <button id="btnLogin" class="btn btn-primary" style="flex:1">Sign In</button>
-        <button id="btnSignup" class="btn btn-secondary">Create Account</button>
-      </div>
-      <p id="authMsg" class="muted" style="margin:12px 0 0;font-size:12.5px;min-height:18px"></p>
 
-      <div class="footer-legal" style="margin-top:22px;padding-top:12px">
-        <div>
-          <a href="privacy-policy.html">Privacy</a>
-          <a href="terms-of-service.html">Terms</a>
-          <a href="data-deletion.html">Data Deletion</a>
-        </div>
+      <div id="authError" class="auth-error"></div>
+
+      <button id="btnSignIn" class="btn btn-primary btn-full" type="button">Sign In</button>
+      <div class="auth-switch">
+        <span id="authSwitchText">New to GK Studio?</span>
+        <button id="btnToggleAuthMode" type="button">Create an account</button>
       </div>
-    </div>
-  </section>
+
+      <div class="footer-links" style="margin-top:20px; padding-top:14px; border-top:1px solid var(--border); justify-content:center;">
+        <a href="privacy-policy.html">Privacy Policy</a>
+        <a href="terms-of-service.html">Terms</a>
+        <a href="data-deletion.html">Data Deletion</a>
+      </div>
+    </section>
+  </main>
 
   <!-- ==================== MAIN SAAS SHELL ==================== -->
-  <div id="appShell" class="shell hidden">
+  <div id="appShell" class="app-shell hidden">
     <!-- Desktop Sidebar -->
-    <aside class="sidebar" aria-label="Primary Navigation">
-      <div class="sidebar-head">
-        <div class="brand-mark">
-          <img src="assets/img/logo-64.png" alt="GK Studio" />
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-mark-wrap">
+          <div id="sidebarLogoSlot"></div>
           <span>GK Studio</span>
         </div>
-        <button id="btnThemeDesk" class="btn btn-ghost btn-sm" title="Toggle theme" aria-label="Toggle theme"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></button>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <button id="btnLangDesk" class="lang-pill" type="button" onclick="toggleLang()" title="Switch Hindi / English">हिं</button>
+          <button id="btnThemeDesk" class="btn btn-ghost btn-sm icon-btn" title="Toggle theme" aria-label="Toggle theme"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></button>
+        </div>
       </div>
 
-      <div class="sidebar-switcher">
-        <button id="btnBrandSwitcherDesk" class="switcher-btn" type="button">
-          <div class="switcher-left">
-            <span id="deskBrandAvatar" class="brand-avatar">GK</span>
-            <div class="switcher-meta">
-              <div id="deskBrandName" class="switcher-name">Loading…</div>
-              <div id="deskBrandSub" class="switcher-sub">Select brand</div>
-            </div>
-          </div>
-          <span class="muted">▾</span>
+      <button id="brandSwitcherDesk" class="brand-switcher-btn" type="button" onclick="openBrandSwitcher()">
+        <div class="brand-avatar" id="deskBrandAvatar">GK</div>
+        <div class="brand-switcher-meta">
+          <div class="brand-switcher-name" id="deskBrandName">Loading...</div>
+          <div class="brand-switcher-sub" id="deskBrandSub">0/4 connected</div>
+        </div>
+        <span style="color:var(--text-3);font-size:12px;">▾</span>
+      </button>
+
+      <nav class="nav-list" aria-label="Primary Navigation">
+        <button class="nav-item active" data-tab="brands" onclick="switchTab('brands')">
+          <span class="nav-icon" data-nav-icon="brands"></span>
+          <span data-i18n="nav_brands">Brands</span>
+          <span id="badgeBrandsDesk" class="nav-badge hidden"></span>
         </button>
-      </div>
-
-      <nav class="sidebar-nav" id="deskNav"></nav>
+        <button class="nav-item" data-tab="connections" onclick="switchTab('connections')">
+          <span class="nav-icon" data-nav-icon="connections"></span>
+          <span data-i18n="nav_connections">Connections</span>
+        </button>
+        <button class="nav-item" data-tab="queue" onclick="switchTab('queue')">
+          <span class="nav-icon" data-nav-icon="queue"></span>
+          <span data-i18n="nav_queue">Queue</span>
+        </button>
+        <button class="nav-item" data-tab="analytics" onclick="switchTab('analytics')">
+          <span class="nav-icon" data-nav-icon="analytics"></span>
+          <span data-i18n="nav_analytics">Analytics</span>
+        </button>
+        <button class="nav-item" data-tab="settings" onclick="switchTab('settings')">
+          <span class="nav-icon" data-nav-icon="settings"></span>
+          <span data-i18n="nav_settings">Settings</span>
+        </button>
+      </nav>
 
       <div class="sidebar-footer">
-        <button id="btnNewBrandSide" class="btn btn-secondary btn-sm btn-full">+ Create New Brand</button>
-        <div class="user-chip">
-          <span id="deskUserEmail" class="user-email"></span>
-          <button id="btnLogoutDesk" class="btn btn-ghost btn-sm" style="padding:4px 8px;min-height:28px">Logout</button>
+        <button class="btn btn-secondary btn-full btn-sm" type="button" onclick="openBrandModal()" data-i18n="btn_create_brand">+ Create New Brand</button>
+        <div class="user-row">
+          <span class="user-email" id="deskUserEmail">—</span>
+          <button class="btn btn-ghost btn-sm" type="button" onclick="doSignOut()" data-i18n="btn_logout">Logout</button>
         </div>
       </div>
     </aside>
 
     <!-- Main Column -->
     <div class="main-col">
-      <!-- Clean Uncluttered Topbar -->
       <header class="topbar">
         <div class="topbar-left">
-          <button id="btnBrandSwitcherMob" class="mobile-brand-trigger" type="button">
-            <span id="mobBrandAvatar" class="brand-avatar" style="width:22px;height:22px;font-size:10px;border-radius:6px">GK</span>
-            <span id="mobBrandName">GK HACKTER</span>
-            <span class="muted">▾</span>
+          <button id="brandSwitcherMob" class="mobile-brand-btn" type="button" onclick="openBrandSwitcher()">
+            <span class="brand-avatar" id="mobBrandAvatar">GK</span>
+            <span class="mobile-brand-name" id="mobBrandName">Brand</span>
+            <span style="color:var(--text-3);font-size:11px;">▾</span>
           </button>
-          <h1 id="deskPageTitle" class="desk-page-title">Brands &amp; Channels</h1>
+          <span class="topbar-title" id="topbarTitle">Brands</span>
         </div>
-        <div class="topbar-actions">
-          <button id="btnThemeMob" class="btn btn-ghost btn-sm" title="Toggle Light/Dark theme" aria-label="Toggle theme"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></button>
+        <div class="topbar-right">
+          <button id="btnLangMob" class="lang-pill" type="button" onclick="toggleLang()" title="Switch Hindi / English">हिं</button>
+          <button id="btnThemeMob" class="btn btn-ghost btn-sm icon-btn" title="Toggle Light/Dark theme" aria-label="Toggle theme"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></button>
         </div>
       </header>
 
       <main class="content">
-        <section id="view-brands" class="view-pane"></section>
-        <section id="view-connections" class="view-pane hidden"></section>
-        <section id="view-queue" class="view-pane hidden"></section>
-        <section id="view-analytics" class="view-pane hidden"></section>
-        <section id="view-settings" class="view-pane hidden"></section>
+        <section id="view-brands" class="view-section"></section>
+        <section id="view-connections" class="view-section hidden"></section>
+        <section id="view-queue" class="view-section hidden"></section>
+        <section id="view-analytics" class="view-section hidden"></section>
+        <section id="view-settings" class="view-section hidden"></section>
 
-        <footer class="footer-legal">
-          <div>
-            <strong>GK Studio</strong> — Multi-brand publishing &amp; analytics for YouTube, Instagram, Facebook &amp; Threads.
-          </div>
-          <div>
+        <footer class="site-footer">
+          <div data-i18n="footer_tagline"><strong>GK Studio</strong> — Multi-brand publishing &amp; analytics for YouTube, Instagram, Facebook &amp; Threads.</div>
+          <div class="footer-links">
             <a href="privacy-policy.html">Privacy Policy</a>
             <a href="terms-of-service.html">Terms of Service</a>
             <a href="data-deletion.html">Data Deletion</a>
@@ -132,117 +156,194 @@
         </footer>
       </main>
     </div>
+
+    <!-- Mobile Bottom Tab Bar -->
+    <nav class="bottom-nav" aria-label="Mobile Navigation">
+      <button class="bottom-nav-item active" data-tab="brands" onclick="switchTab('brands')">
+        <span class="nav-icon" data-nav-icon="brands"></span>
+        <span data-i18n="nav_brands">Brands</span>
+        <span id="badgeBrandsMob" class="dot hidden"></span>
+      </button>
+      <button class="bottom-nav-item" data-tab="connections" onclick="switchTab('connections')">
+        <span class="nav-icon" data-nav-icon="connections"></span>
+        <span data-i18n="nav_connections">Connections</span>
+      </button>
+      <button class="bottom-nav-item" data-tab="queue" onclick="switchTab('queue')">
+        <span class="nav-icon" data-nav-icon="queue"></span>
+        <span data-i18n="nav_queue">Queue</span>
+      </button>
+      <button class="bottom-nav-item" data-tab="analytics" onclick="switchTab('analytics')">
+        <span class="nav-icon" data-nav-icon="analytics"></span>
+        <span data-i18n="nav_analytics">Analytics</span>
+      </button>
+      <button class="bottom-nav-item" data-tab="settings" onclick="switchTab('settings')">
+        <span class="nav-icon" data-nav-icon="settings"></span>
+        <span data-i18n="nav_settings">Settings</span>
+      </button>
+    </nav>
   </div>
 
-  <!-- Mobile Fixed 5-Tab Bottom Nav -->
-  <nav id="mobileBottomNav" class="bottom-nav hidden" aria-label="Mobile Navigation"></nav>
-
   <!-- ==================== BRAND SWITCHER MODAL ==================== -->
-  <div id="switcherModal" class="overlay center hidden" role="dialog" aria-modal="true" aria-label="Switch Brand">
-    <div class="modal-panel" style="max-width:440px">
-      <div class="card-head" style="margin-bottom:12px">
+  <div id="brandSwitcherModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Switch Brand">
+    <div class="modal-box">
+      <div class="modal-head">
         <div>
-          <h2 class="card-title">Switch Brand</h2>
-          <p class="card-sub">Manage 10–15+ brands from one workspace</p>
+          <h3 id="bsTitle">Switch Brand</h3>
+          <p id="bsSub" class="modal-sub">Select a brand workspace or create a new one.</p>
         </div>
-        <button class="btn btn-ghost btn-sm" onclick="closeModal('switcherModal')">✕</button>
+        <button class="btn btn-ghost btn-sm icon-btn" type="button" onclick="closeModal('brandSwitcherModal')">✕</button>
       </div>
-      <div class="field">
-        <input id="brandSearchInput" class="input" type="search" placeholder="Search brands..." />
+      <div class="modal-body">
+        <input id="brandSearchInput" class="search-input" type="search" placeholder="Search brands..." oninput="filterBrandSwitcher(this.value)" />
+        <div id="brandSwitcherList" class="brand-picker-list"></div>
       </div>
-      <div id="brandSwitcherList" style="display:flex;flex-direction:column;gap:6px;max-height:50vh;overflow-y:auto"></div>
-      <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border-default)">
-        <button class="btn btn-primary btn-full" onclick="closeModal('switcherModal'); openBrandModal()">+ Create New Brand</button>
+      <div class="modal-foot">
+        <button class="btn btn-secondary btn-sm" type="button" onclick="closeModal('brandSwitcherModal')" data-i18n="btn_close">Close</button>
+        <button class="btn btn-primary btn-sm" type="button" onclick="closeModal('brandSwitcherModal'); openBrandModal();" data-i18n="btn_new_brand">+ New Brand</button>
       </div>
     </div>
   </div>
 
-  <!-- ==================== CREATE / EDIT BRAND MODAL ==================== -->
-  <div id="brandModal" class="overlay center hidden" role="dialog" aria-modal="true" aria-label="Create Brand">
-    <div class="modal-panel">
-      <div class="card-head">
+  <!-- ==================== CREATE / EDIT BRAND MODAL (SIMPLIFIED + GUIDED) ==================== -->
+  <div id="brandModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Create or Edit Brand">
+    <div class="modal-box">
+      <div class="modal-head">
         <div>
-          <h2 id="brandModalTitle" class="card-title">Create New Brand</h2>
-          <p class="card-sub">Each brand gets its own channels, Drive folder, and publishing defaults.</p>
+          <h3 id="brandModalTitle">Create New Brand</h3>
+          <p id="brandModalSub" class="modal-sub">Enter your channel or page name to set up a new brand workspace.</p>
         </div>
-        <button class="btn btn-ghost btn-sm" onclick="closeModal('brandModal')">✕</button>
+        <button class="btn btn-ghost btn-sm icon-btn" type="button" onclick="closeModal('brandModal')">✕</button>
       </div>
+      <div class="modal-body">
+        <input type="hidden" id="bmId" />
 
-      <input type="hidden" id="bmId" />
-
-      <div class="field">
-        <label for="bmName">Brand Name</label>
-        <input id="bmName" class="input" type="text" placeholder="e.g. GK HACKTER, AI Tools Daily" />
-        <div id="bmSlugPreview" class="muted" style="font-size:11.5px;margin-top:4px"></div>
-      </div>
-
-      <div class="field">
-        <label>Google Drive Storage Mode</label>
-        <label class="radio-card selected" id="bmDrivePrimaryCard">
-          <input type="radio" name="bmDriveMode" value="primary_folder" checked style="margin-top:3px" />
-          <div>
-            <div style="font-weight:600;font-size:13px">Use folder inside my Main Google Drive</div>
-            <div class="muted" style="font-size:12px">Best for running 10–15+ brands from one Drive. Uses the incoming / queue / published structure.</div>
-          </div>
-        </label>
-        <label class="radio-card" id="bmDriveCustomCard">
-          <input type="radio" name="bmDriveMode" value="custom_drive" style="margin-top:3px" />
-          <div>
-            <div style="font-weight:600;font-size:13px">Connect a separate Google Drive for this brand</div>
-            <div class="muted" style="font-size:12px">Ideal for isolated client or separate-account assets.</div>
-          </div>
-        </label>
-      </div>
-
-      <div class="grid-2" style="gap:10px">
         <div class="field">
-          <label for="bmLang">Default Language</label>
-          <select id="bmLang" class="select">
-            <option value="hi">Hindi / Hinglish</option>
+          <label for="bmName" id="lblBmName">Brand Name *</label>
+          <input id="bmName" type="text" placeholder="e.g. Food Masti or GK HACKTER" />
+          <div class="field-help" id="helpBmName">Your YouTube channel, Instagram page, or business name.</div>
+        </div>
+
+        <div class="field">
+          <label for="bmLang" id="lblBmLang">Content Language</label>
+          <select id="bmLang">
+            <option value="hi">Hindi (हिन्दी)</option>
             <option value="en">English</option>
-            <option value="gu">Gujarati</option>
-            <option value="mr">Marathi</option>
+            <option value="hinglish">Hinglish (Hindi + English)</option>
           </select>
+          <div class="field-help" id="helpBmLang">Default language for titles, captions, and reports of this brand.</div>
+        </div>
+
+        <details class="adv-box" id="bmAdvDetails">
+          <summary id="lblBmAdvSummary">Advanced Settings (Optional — already set to best defaults)</summary>
+          <div class="adv-inner">
+            <div class="field">
+              <label for="bmSlug" id="lblBmSlug">Brand Slug (URL &amp; Folder Name)</label>
+              <input id="bmSlug" type="text" placeholder="auto-generated e.g. food-masti" />
+              <div class="field-help" id="helpBmSlug">Auto-created from Brand Name. Used to match JSON files and Drive folders.</div>
+            </div>
+
+            <div class="field">
+              <label for="bmDriveMode" id="lblBmDriveMode">Google Drive Storage</label>
+              <select id="bmDriveMode">
+                <option value="primary_folder">Folder inside Main Google Drive (Recommended)</option>
+                <option value="dedicated_drive">Separate Google Drive Account for this Brand</option>
+              </select>
+              <div class="field-help" id="helpBmDriveMode">Keep "Main Google Drive" so all brands stay organized in one Drive.</div>
+            </div>
+
+            <div class="field">
+              <label for="bmDriveRoot" id="lblBmDriveRoot">Brand Google Drive Folder ID (Optional)</label>
+              <input id="bmDriveRoot" type="text" placeholder="Leave blank to auto-link later" />
+              <div class="field-help" id="helpBmDriveRoot">Paste the folder ID from your Google Drive link if you already made a folder.</div>
+            </div>
+
+            <div class="field">
+              <label for="bmCategory" id="lblBmCategory">YouTube Category</label>
+              <select id="bmCategory">
+                <option value="28">Science &amp; Technology (28)</option>
+                <option value="27">Education (27)</option>
+                <option value="24">Entertainment (24)</option>
+                <option value="22">People &amp; Blogs (22)</option>
+                <option value="26">Howto &amp; Style (26)</option>
+                <option value="20">Gaming (20)</option>
+              </select>
+              <div class="field-help" id="helpBmCategory">Used automatically when uploading YouTube Shorts for this brand.</div>
+            </div>
+
+            <div class="field">
+              <label for="bmAiTag" id="lblBmAiTag">AI Content Label (YouTube)</label>
+              <select id="bmAiTag">
+                <option value="true">Yes — Mark as AI-Assisted (Recommended)</option>
+                <option value="false">No — Real Camera / Screen Recording Only</option>
+              </select>
+              <div class="field-help" id="helpBmAiTag">Helps stay compliant with YouTube's altered/synthetic media disclosure.</div>
+            </div>
+
+            <div class="field">
+              <label for="bmTrialReel" id="lblBmTrialReel">Instagram Trial Reels (Test Before Main Feed)</label>
+              <select id="bmTrialReel">
+                <option value="false">Off — Publish directly to Main Reels Feed</option>
+                <option value="SS_PERFORMANCE">On — Auto-publish to Feed if Trial performs well</option>
+                <option value="MANUAL">On — Keep in Trial until I approve manually</option>
+              </select>
+              <div class="field-help" id="helpBmTrialReel">Trial Reels first show your Reel to non-followers to test engagement.</div>
+            </div>
+          </div>
+        </details>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-secondary btn-sm" type="button" onclick="closeModal('brandModal')" data-i18n="btn_cancel">Cancel</button>
+        <button id="btnSaveBrand" class="btn btn-primary btn-sm" type="button" onclick="saveBrandModal()" data-i18n="btn_save_brand">Save Brand</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== THREADS CHECKPOINT FIX GUIDE MODAL ==================== -->
+  <div id="threadsHelpModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Fix Threads Checkpoint">
+    <div class="modal-box">
+      <div class="modal-head">
+        <div>
+          <h3 id="thHelpTitle">How to Fix Threads Checkpoint</h3>
+          <p id="thHelpSub" class="modal-sub">Why the Threads app opened normally and how to clear Meta's security check.</p>
+        </div>
+        <button class="btn btn-ghost btn-sm icon-btn" type="button" onclick="closeModal('threadsHelpModal')">✕</button>
+      </div>
+      <div class="modal-body" id="thHelpBody"></div>
+      <div class="modal-foot">
+        <button class="btn btn-secondary btn-sm" type="button" onclick="closeModal('threadsHelpModal')" data-i18n="btn_close">Close</button>
+        <button class="btn btn-secondary btn-sm" type="button" onclick="closeModal('threadsHelpModal'); startOAuth('threads');" id="btnThReconnect">Reconnect Threads</button>
+        <button class="btn btn-primary btn-sm" type="button" onclick="closeModal('threadsHelpModal'); verifyPlatform('threads', this);" id="btnThVerifyNow">Verify Live</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== GITHUB TOKEN MODAL ==================== -->
+  <div id="githubModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Connect Primary GitHub">
+    <div class="modal-box">
+      <div class="modal-head">
+        <div>
+          <h3 id="ghModalTitle">Connect Primary GitHub</h3>
+          <p id="ghModalSub" class="modal-sub">One GitHub token powers the video merge engine for all your brands.</p>
+        </div>
+        <button class="btn btn-ghost btn-sm icon-btn" type="button" onclick="closeModal('githubModal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label for="ghLabel" id="lblGhLabel">Account Label</label>
+          <input id="ghLabel" type="text" value="Primary GitHub" />
         </div>
         <div class="field">
-          <label for="bmCat">YouTube Category</label>
-          <select id="bmCat" class="select">
-            <option value="28">Science &amp; Technology (28)</option>
-            <option value="27">Education (27)</option>
-            <option value="24">Entertainment (24)</option>
-            <option value="26">Howto &amp; Style (26)</option>
-            <option value="22">People &amp; Blogs (22)</option>
-          </select>
+          <label for="ghRepo" id="lblGhRepo">Video Engine Repository (owner/repo)</label>
+          <input id="ghRepo" type="text" value="gkdigitaluniverse/gk-video-engine" />
+        </div>
+        <div class="field">
+          <label for="ghToken" id="lblGhToken">Personal Access Token (repo + workflow scope)</label>
+          <input id="ghToken" type="password" placeholder="ghp_..." />
         </div>
       </div>
-
-      <div class="toggle-row">
-        <div>
-          <div style="font-weight:600;font-size:13px">AI-Assisted Disclosure</div>
-          <div class="muted" style="font-size:12px">Auto-label synthetic/AI media across YouTube, IG, FB &amp; Threads</div>
-        </div>
-        <input id="bmAiDefault" type="checkbox" checked />
-      </div>
-
-      <div class="toggle-row">
-        <div>
-          <div style="font-weight:600;font-size:13px">Instagram Trial Reels Default</div>
-          <div class="muted" style="font-size:12px">Test new Reels with non-followers first (100+ followers)</div>
-        </div>
-        <input id="bmTrialDefault" type="checkbox" />
-      </div>
-
-      <div class="field" style="margin-top:10px">
-        <label for="bmTrialStrat">Trial Reel Graduation Mode</label>
-        <select id="bmTrialStrat" class="select">
-          <option value="SS_PERFORMANCE">Automatic (SS_PERFORMANCE — graduates if it performs well)</option>
-          <option value="MANUAL">Manual (You decide when to share to main grid)</option>
-        </select>
-      </div>
-
-      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:18px">
-        <button class="btn btn-secondary" onclick="closeModal('brandModal')">Cancel</button>
-        <button id="btnSaveBrand" class="btn btn-primary">Save Brand</button>
+      <div class="modal-foot">
+        <button class="btn btn-secondary btn-sm" type="button" onclick="closeModal('githubModal')" data-i18n="btn_cancel">Cancel</button>
+        <button class="btn btn-primary btn-sm" type="button" onclick="saveGithubToken()" id="btnGhSave">Save &amp; Connect</button>
       </div>
     </div>
   </div>
@@ -250,20 +351,20 @@
   <!-- ==================== QUEUE v2.0 INSPECTOR DRAWER ==================== -->
   <div id="queueDrawer" class="drawer-overlay hidden" role="dialog" aria-modal="true" aria-label="Post Inspector">
     <div class="drawer-panel">
-      <div class="card-head" style="margin-bottom:12px">
-        <div style="min-width:0">
-          <h2 id="qdTitle" class="card-title">Post Details</h2>
-          <p id="qdSub" class="card-sub"></p>
+      <div class="drawer-head">
+        <div>
+          <h3 id="qdTitle">Post Details</h3>
+          <div id="qdSub" style="font-size:12px;color:var(--text-2);margin-top:3px;">—</div>
         </div>
-        <button class="btn btn-ghost btn-sm" onclick="closeModal('queueDrawer')">✕</button>
+        <button class="btn btn-ghost btn-sm icon-btn" type="button" onclick="closeModal('queueDrawer')">✕</button>
       </div>
-      <div id="qdBody"></div>
+      <div class="drawer-body" id="qdBody"></div>
     </div>
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js"></script>
-  <script src="assets/js/brand-icons.js?v=20261219d"></script>
-  <script src="assets/js/saas-app.js?v=20261219d"></script>
+  <script src="config.js?v=20261219e"></script>
+  <script src="assets/js/brand-icons.js?v=20261219e"></script>
+  <script src="assets/js/saas-app.js?v=20261219e"></script>
 </body>
 </html>

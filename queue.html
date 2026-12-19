@@ -1,11 +1,14 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <title>Redirecting — GK Studio</title>
+  <meta charset="utf-8" />
+  <title>Redirecting to GK Studio...</title>
   <script>
-    location.replace("index.html" + location.search + "#queue");
+    (function () {
+      var origin = (location.hostname === "gkdigitaluniverse.github.io") ? "https://gkgameuniverse.com" : location.origin;
+      location.replace(origin + "/" + location.search + "#queue");
+    })();
   </script>
 </head>
-<body></body>
+<body>Redirecting to GK Studio...</body>
 </html>

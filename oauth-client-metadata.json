@@ -1,7 +1,7 @@
 {
-  "client_id": "https://gkdigitaluniverse.github.io/3dgame/connector/oauth-client-metadata.json",
+  "client_id": "https://gkgameuniverse.com/oauth-client-metadata.json",
   "client_name": "GK Connector Bridge",
-  "client_uri": "https://gkdigitaluniverse.github.io/3dgame/connector/",
+  "client_uri": "https://gkgameuniverse.com/",
   "redirect_uris": [
     "https://mynmvwgrpuhodigffofw.supabase.co/functions/v1/oauth-connect"
   ],
